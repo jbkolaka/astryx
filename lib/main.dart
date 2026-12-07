@@ -1,53 +1,103 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
 import 'package:material_ui/material_ui.dart';
+
+import 'src/themes/astryx_theme.dart';
+import 'src/themes/themes.dart';
 
 void main() {
   runApp(const MyApp());
 }
 
-class MyApp extends StatelessWidget {
+/// The Astryx demo app.
+///
+/// Wraps the Material app in an [AnimatedAstryxTheme] so every widget can
+/// resolve semantic tokens with [AstryxTheme.of] while stock Material widgets
+/// still receive the bridged [ThemeData].
+class MyApp extends StatefulWidget {
+  /// Creates the demo app.
   const MyApp({super.key});
 
-  // This widget is the root of your application.
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  AstryxThemeVariant _variant = AstryxThemeVariant.neutral;
+  Brightness _brightness = Brightness.light;
+
+  Brightness get _effectiveBrightness =>
+      _variant.supportsBrightnessVariants ? _brightness : Brightness.dark;
+
+  AstryxThemeData get _theme => _variant.resolve(_effectiveBrightness);
+
+  void _selectVariant(AstryxThemeVariant variant) {
+    setState(() => _variant = variant);
+  }
+
+  void _toggleBrightness() {
+    if (!_variant.supportsBrightnessVariants) {
+      return;
+    }
+    setState(() {
+      _brightness = _effectiveBrightness == Brightness.dark
+          ? Brightness.light
+          : Brightness.dark;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Flutter Demo',
-      theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: .fromSeed(seedColor: Colors.deepPurple),
+    return AnimatedAstryxTheme(
+      data: _theme,
+      duration: _theme.motion.medium,
+      child: Builder(
+        builder: (context) {
+          final theme = AstryxTheme.of(context);
+          return MaterialApp(
+            title: 'Astryx',
+            debugShowCheckedModeBanner: false,
+            theme: theme.toThemeData(),
+            home: MyHomePage(
+              title: 'Astryx',
+              variant: _variant,
+              brightness: _effectiveBrightness,
+              onVariantSelected: _selectVariant,
+              onBrightnessToggled: _toggleBrightness,
+            ),
+          );
+        },
       ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
     );
   }
 }
 
+/// The demo home page.
 class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
+  /// Creates the home page.
+  const MyHomePage({
+    super.key,
+    required this.title,
+    required this.variant,
+    required this.brightness,
+    required this.onVariantSelected,
+    required this.onBrightnessToggled,
+  });
 
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
+  /// The app title.
   final String title;
+
+  /// The active theme variant.
+  final AstryxThemeVariant variant;
+
+  /// The active brightness.
+  final Brightness brightness;
+
+  /// Called when the user picks another theme.
+  final ValueChanged<AstryxThemeVariant> onVariantSelected;
+
+  /// Called when the user flips light/dark.
+  final VoidCallback onBrightnessToggled;
 
   @override
   State<MyHomePage> createState() => _MyHomePageState();
@@ -57,59 +107,99 @@ class _MyHomePageState extends State<MyHomePage> {
   int _counter = 0;
 
   void _incrementCounter() {
-    setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
-    });
+    setState(() => _counter++);
   }
 
   @override
   Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
+    final theme = AstryxTheme.of(context);
+    final colors = theme.palette;
+    final canToggle = widget.variant.supportsBrightnessVariants;
+
     return Scaffold(
       appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
         title: Text(widget.title),
+        actions: [
+          PopupMenuButton<AstryxThemeVariant>(
+            tooltip: 'Change theme',
+            initialValue: widget.variant,
+            onSelected: widget.onVariantSelected,
+            itemBuilder: (context) => [
+              for (final variant in AstryxThemeVariant.values)
+                PopupMenuItem<AstryxThemeVariant>(
+                  value: variant,
+                  child: Text(variant.label),
+                ),
+            ],
+            icon: const Icon(Icons.palette_outlined),
+          ),
+          IconButton(
+            tooltip: canToggle ? 'Toggle brightness' : 'Dark-only theme',
+            onPressed: canToggle ? widget.onBrightnessToggled : null,
+            icon: Icon(
+              widget.brightness == Brightness.dark
+                  ? Icons.light_mode_outlined
+                  : Icons.dark_mode_outlined,
+            ),
+          ),
+        ],
       ),
       body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
-        child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: .center,
-          children: [
-            const Text('You have pushed the button this many times:'),
-            Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Padding(
+            padding: EdgeInsets.all(theme.spacing.s4),
+            child: Card(
+              child: Padding(
+                padding: EdgeInsets.all(theme.spacing.s5),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${widget.variant.label} theme',
+                      style: theme.typography.heading3,
+                    ),
+                    SizedBox(height: theme.spacing.s1),
+                    Text(
+                      'Semantic tokens from the Astryx design system, bridged '
+                      'into Material.',
+                      style: theme.typography.body.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                    SizedBox(height: theme.spacing.s4),
+                    Text(
+                      'You have pushed the button this many times:',
+                      style: theme.typography.body,
+                    ),
+                    SizedBox(height: theme.spacing.s1),
+                    Text(
+                      '$_counter',
+                      style: theme.typography.display5.copyWith(
+                        color: colors.accent,
+                      ),
+                    ),
+                    SizedBox(height: theme.spacing.s3),
+                    Wrap(
+                      spacing: theme.spacing.s2,
+                      runSpacing: theme.spacing.s2,
+                      children: [
+                        FilledButton(
+                          onPressed: _incrementCounter,
+                          child: const Text('Increment'),
+                        ),
+                        OutlinedButton(
+                          onPressed: () => setState(() => _counter = 0),
+                          child: const Text('Reset'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ],
+          ),
         ),
       ),
       floatingActionButton: FloatingActionButton(
