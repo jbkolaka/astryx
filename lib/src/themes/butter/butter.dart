@@ -1,0 +1,1 @@
+import \"package:flutter/material.dart\";\n\nThemeData butterTheme({bool dark = false}) {\n  final colors = ColorScheme.fromSeed(\n    seedColor: const Color(0xff8a6d00),\n    brightness: dark ? Brightness.dark : Brightness.light,\n  );\n  return ThemeData(useMaterial3: true, colorScheme: colors);\n}\n
